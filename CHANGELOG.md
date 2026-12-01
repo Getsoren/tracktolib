@@ -1,3 +1,9 @@
+## 1.4.1 (2026-12-01)
+
+### Fix
+
+- switch type checking to ty and fix what it flags (#83)
+
 ## 1.4.0 (2026-10-30)
 
 ### Feat
