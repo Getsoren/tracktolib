@@ -28,6 +28,31 @@ def test_get_return_type():
     assert _get_return_type(bar_endpoint) == ReturnBar | None
 
 
+def test_depends_resolved_type():
+    """Static check: `Depends` resolves to the dependency's value for pyright and ty."""
+    from collections.abc import AsyncIterator
+    from typing import assert_type
+
+    from tracktolib.api import Depends
+
+    async def gen_dep() -> AsyncIterator[int]:
+        yield 1
+
+    async def coro_dep() -> int:
+        return 1
+
+    async def coro_opt_dep() -> int | None:
+        return None
+
+    def sync_dep() -> int:
+        return 1
+
+    assert_type(Depends(gen_dep), int)
+    assert_type(Depends(coro_dep), int)
+    assert_type(Depends(coro_opt_dep), int)
+    assert_type(Depends(sync_dep), int)
+
+
 def test_add_endpoint(app):
     import fastapi
 
