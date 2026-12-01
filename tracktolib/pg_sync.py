@@ -150,10 +150,11 @@ def drop_db(conn: Connection, db_name: LiteralString):
 
 
 def clean_tables(engine: Connection, tables: Iterable[LiteralString], reset_seq: bool = True, cascade: bool = True):
-    if not tables:
+    unique_tables = set(tables)
+    if not unique_tables:
         return
 
-    _tables = ", ".join(set(tables))
+    _tables = ", ".join(unique_tables)
     query = f"TRUNCATE {_tables}"
     if reset_seq:
         query = f"{query} RESTART IDENTITY"

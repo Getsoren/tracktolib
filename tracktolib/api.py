@@ -16,6 +16,7 @@ from typing import (
     get_args,
     get_origin,
     get_type_hints,
+    overload,
 )
 
 from .utils import get_first_line, json_serial
@@ -30,18 +31,20 @@ except ImportError:
     raise ImportError('Please install fastapi, pydantic or tracktolib with "api" to use this module')
 
 
-# noqa: N802
-def Depends[D](
-    dependency: Callable[
-        ...,
-        Coroutine[Any, Any, D] | Coroutine[Any, Any, D | None] | AsyncIterator[D] | D,
-    ]
-    | None = None,
-    *,
-    use_cache: bool = True,
-) -> D:
-    """TODO: add support for __call__ (maybe see https://github.com/python/typing/discussions/1106 ?)"""
-    return params.Depends(dependency, use_cache=use_cache)  # pyright: ignore [reportReturnType]
+@overload
+def Depends[D](dependency: Callable[..., Coroutine[Any, Any, D | None]], *, use_cache: bool = True) -> D: ...
+@overload
+def Depends[D](dependency: Callable[..., AsyncIterator[D]], *, use_cache: bool = True) -> D: ...
+@overload
+def Depends[D](dependency: Callable[..., D], *, use_cache: bool = True) -> D: ...
+@overload
+def Depends(dependency: None = None, *, use_cache: bool = True) -> Any: ...
+def Depends(dependency: Callable[..., Any] | None = None, *, use_cache: bool = True) -> Any:
+    """FastAPI `Depends` typed as the dependency's resolved value (awaited or yielded).
+
+    TODO: add support for __call__ (maybe see https://github.com/python/typing/discussions/1106 ?)
+    """
+    return params.Depends(dependency, use_cache=use_cache)
 
 
 type _BaseModelBound = BaseModel | None | Sequence[BaseModel]
@@ -235,7 +238,7 @@ def _get_method_wrapper[B: _BaseModelBound](
             "status_code": status_code,
             "dependencies": dependencies,
             "path": path,
-            "response_model": model,
+            "response_model": model,  # ty: ignore[invalid-argument-type]  # ty 1.0: type[B] | None with None in the bound
             "openapi_extra": _openapi_extra,
             "name": name,
             "summary": summary,

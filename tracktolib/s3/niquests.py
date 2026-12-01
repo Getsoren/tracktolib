@@ -18,6 +18,7 @@ from typing import (
     Self,
     TypedDict,
     Unpack,
+    cast,
 )
 from urllib.parse import unquote
 from xml.sax.saxutils import escape as xml_escape
@@ -251,13 +252,13 @@ class S3Session:
         await self.http_client.__aexit__(exc_type, exc_val, exc_tb)
         self._s3.close()
 
-    async def delete_object(self, bucket: str, key: str) -> niquests.AsyncResponse:
+    async def delete_object(self, bucket: str, key: str) -> niquests.Response:
         """Delete an object from S3."""
-        return await s3_delete_object(self._s3, self.http_client, bucket, key)  # pyright: ignore[reportReturnType]
+        return await s3_delete_object(self._s3, self.http_client, bucket, key)
 
-    async def delete_objects(self, bucket: str, keys: list[str]) -> list[niquests.AsyncResponse]:
+    async def delete_objects(self, bucket: str, keys: list[str]) -> list[niquests.Response]:
         """Delete multiple objects from S3."""
-        return await s3_delete_objects(self._s3, self.http_client, bucket, keys)  # pyright: ignore[reportReturnType]
+        return await s3_delete_objects(self._s3, self.http_client, bucket, keys)
 
     def list_files(
         self,
@@ -283,15 +284,15 @@ class S3Session:
 
     async def put_object(
         self, bucket: str, key: str, data: bytes, **kwargs: Unpack[S3ObjectParams]
-    ) -> niquests.AsyncResponse:
+    ) -> niquests.Response:
         """Upload an object to S3."""
-        return await s3_put_object(self._s3, self.http_client, bucket, key, data, **kwargs)  # pyright: ignore[reportReturnType]
+        return await s3_put_object(self._s3, self.http_client, bucket, key, data, **kwargs)
 
     async def upload_file(
         self, bucket: str, file: Path, path: str, **kwargs: Unpack[S3ObjectParams]
-    ) -> niquests.AsyncResponse:
+    ) -> niquests.Response:
         """Upload a file to S3."""
-        return await s3_upload_file(self._s3, self.http_client, bucket, file, path, **kwargs)  # pyright: ignore[reportReturnType]
+        return await s3_upload_file(self._s3, self.http_client, bucket, file, path, **kwargs)
 
     async def get_object(self, bucket: str, key: str) -> bytes | None:
         """Download an object from S3."""
@@ -343,29 +344,29 @@ class S3Session:
             **kwargs,
         )
 
-    async def put_bucket_policy(self, bucket: str, policy: str | dict) -> niquests.AsyncResponse:
+    async def put_bucket_policy(self, bucket: str, policy: str | dict) -> niquests.Response:
         """Set a bucket policy."""
-        return await s3_put_bucket_policy(self._s3, self.http_client, bucket, policy, self._botocore_session)  # pyright: ignore[reportReturnType]
+        return await s3_put_bucket_policy(self._s3, self.http_client, bucket, policy, self._botocore_session)
 
     async def get_bucket_policy(self, bucket: str) -> dict | None:
         """Get a bucket policy. Returns None if no policy exists."""
         return await s3_get_bucket_policy(self._s3, self.http_client, bucket)
 
-    async def delete_bucket_policy(self, bucket: str) -> niquests.AsyncResponse:
+    async def delete_bucket_policy(self, bucket: str) -> niquests.Response:
         """Delete a bucket policy."""
-        return await s3_delete_bucket_policy(self._s3, self.http_client, bucket)  # pyright: ignore[reportReturnType]
+        return await s3_delete_bucket_policy(self._s3, self.http_client, bucket)
 
     async def put_bucket_website(
         self, bucket: str, index_document: str = "index.html", error_document: str | None = None
-    ) -> niquests.AsyncResponse:
+    ) -> niquests.Response:
         """Configure a bucket as a static website."""
         return await s3_put_bucket_website(
             self._s3, self.http_client, bucket, index_document, error_document, self._botocore_session
-        )  # pyright: ignore[reportReturnType]
+        )
 
-    async def delete_bucket_website(self, bucket: str) -> niquests.AsyncResponse:
+    async def delete_bucket_website(self, bucket: str) -> niquests.Response:
         """Remove website configuration from a bucket."""
-        return await s3_delete_bucket_website(self._s3, self.http_client, bucket)  # pyright: ignore[reportReturnType]
+        return await s3_delete_bucket_website(self._s3, self.http_client, bucket)
 
     async def empty_bucket(self, bucket: str, *, on_progress: Callable[[str], None] | None = None) -> int:
         """Delete all objects from a bucket. Returns count of deleted objects."""
@@ -499,10 +500,8 @@ async def s3_list_files(
 
         page_items: list[S3Object] = []
         for contents in root.findall("s3:Contents", ns):
-            item: S3Object = {}  # pyright: ignore[reportAssignmentType]
-            for child in contents:
-                tag = child.tag.replace(f"{{{ns['s3']}}}", "")
-                item[tag] = child.text
+            # S3 XML fields are dynamic: trust the ListObjectsV2 schema
+            item = cast(S3Object, {child.tag.replace(f"{{{ns['s3']}}}", ""): child.text for child in contents})
             if "Size" in item:
                 item["Size"] = int(item["Size"])
             if root.findtext("s3:EncodingType", namespaces=ns) == "url" and item.get("Key"):
@@ -673,7 +672,7 @@ async def s3_multipart_upload(
     expires_in: int = 3600,
     on_upload: OnUpload | None = None,
     **kwargs: Unpack[S3ObjectParams],
-) -> AsyncIterator[S3MultipartUpload]:
+) -> AsyncGenerator[S3MultipartUpload, None]:
     """Async context manager for S3 multipart upload with automatic cleanup."""
     obj_params: S3ObjectParams = kwargs
     upload_id: str | None = None
@@ -908,7 +907,7 @@ async def s3_put_bucket_website(
     index_document: str = "index.html",
     error_document: str | None = None,
     botocore_session: botocore.session.Session | None = None,
-) -> niquests.AsyncResponse:
+) -> niquests.Response:
     """
     Configure a bucket as a static website using a signed request.
 
@@ -921,7 +920,7 @@ async def s3_put_bucket_website(
     xml_bytes = xml_payload.encode("utf-8")
     url = f"{s3.meta.endpoint_url}/{bucket}?website"
     headers = _sign_s3_request(s3, "PUT", url, xml_bytes, "application/xml", botocore_session)
-    return (await client.put(url, data=xml_bytes, headers=headers)).raise_for_status()  # pyright: ignore[reportReturnType]
+    return (await client.put(url, data=xml_bytes, headers=headers)).raise_for_status()
 
 
 async def s3_delete_bucket_website(

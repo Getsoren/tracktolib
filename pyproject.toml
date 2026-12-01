@@ -58,7 +58,7 @@ niquests = ["niquests>=3.17.0"]
 dev = [
     "pytest-cov>=7.0.0,<8",
     "pytest>=9.0.1,<10",
-    "pyright>=1.1.371",
+    "ty>=1.0.0",
     "ruff>=0.14.5",
     "pydantic>=2.12.4",
     # Issue for mac with trackit version of multidict
@@ -107,12 +107,12 @@ filterwarnings = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
-[tool.pyright]
+[tool.ty.src]
 include = ["tracktolib", "tests"]
-exclude = []
 
-pythonVersion = "3.14"
-pythonPlatform = "Linux"
+[tool.ty.environment]
+python-version = "3.14"
+python-platform = "linux"
 
 [tool.commitizen]
 name = "cz_conventional_commits"

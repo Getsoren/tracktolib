@@ -145,9 +145,9 @@ class PGQuery[K: str, V]:
 
     async def run(self, conn: _Connection, timeout: float | None = None):
         if len(self.items) == 1:
-            await conn.execute(self.query, *self.values, timeout=timeout)  # type: ignore
+            await conn.execute(self.query, *self.values, timeout=timeout)
         else:
-            await conn.executemany(self.query, self.values, timeout=timeout)  # type: ignore
+            await conn.executemany(self.query, self.values, timeout=timeout)
 
     def _get_fetch_values(self):
         # fetch* bind values positionally, so a batch can only be fetched when INSERT RETURNING flattens it
