@@ -146,7 +146,7 @@ class BytesBuffer:
     __slots__ = ("buffer", "_size")
 
     def __init__(self) -> None:
-        self.buffer: collections.deque[bytes | memoryview[bytes]] = collections.deque()
+        self.buffer: collections.deque[bytes | memoryview] = collections.deque()
         self._size: int = 0
 
     def __len__(self) -> int:
@@ -161,9 +161,11 @@ class BytesBuffer:
             raise RuntimeError("buffer is empty")
 
         # Fast path: first chunk is exactly the right size
-        if len(self.buffer[0]) == n and isinstance(self.buffer[0], bytes):
+        first = self.buffer[0]
+        if isinstance(first, bytes) and len(first) == n:
+            self.buffer.popleft()
             self._size -= n
-            return self.buffer.popleft()  # type: ignore[return-value]
+            return first
 
         fetched = 0
         ret = io.BytesIO()
@@ -174,7 +176,7 @@ class BytesBuffer:
             if remaining < chunk_length:
                 mv = memoryview(chunk)
                 ret.write(mv[:remaining])
-                self.buffer.appendleft(mv[remaining:])  # type: ignore[arg-type]
+                self.buffer.appendleft(mv[remaining:])
                 self._size -= remaining
                 break
             ret.write(chunk)

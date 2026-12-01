@@ -32,7 +32,7 @@ async def upload_file(
     extra_args = {}
     if acl is not None:
         extra_args["ACL"] = acl
-    resp = await client.put_object(Bucket=bucket, Key=path, Body=file.read_bytes(), **extra_args)  # type: ignore
+    resp = await client.put_object(Bucket=bucket, Key=path, Body=file.read_bytes(), **extra_args)
     return resp
 
 
@@ -59,7 +59,7 @@ async def download_file(
     callback to get the total size of the file and the size of each chunk downloaded respectively.
     """
     try:
-        resp = await client.get_object(Bucket=bucket, Key=path)  # type: ignore
+        resp = await client.get_object(Bucket=bucket, Key=path)
     except client.exceptions.NoSuchKey:
         return None
 
@@ -83,13 +83,13 @@ async def download_file(
 
 async def delete_file(client: AioBaseClient, bucket: str, path: str) -> dict:
     """Delete a file from an S3 bucket."""
-    return await client.delete_object(Bucket=bucket, Key=path)  # type:ignore
+    return await client.delete_object(Bucket=bucket, Key=path)
 
 
 async def delete_files(client: AioBaseClient, bucket: str, paths: list[str], quiet: bool = True) -> dict:
     """Delete multiple files from an S3 bucket. Set `quiet=False` to print deletion messages."""
     delete_request = {"Objects": [{"Key": path} for path in paths], "Quiet": quiet}
-    return await client.delete_objects(Bucket=bucket, Delete=delete_request)  # type:ignore
+    return await client.delete_objects(Bucket=bucket, Delete=delete_request)
 
 
 class S3Item(TypedDict):
@@ -146,7 +146,7 @@ async def list_files(
     files = []
 
     # https://boto3.amazonaws.com/v1/documentation/api/latest/guide/paginators.html#customizing-page-iterators
-    async for result in filtered_iterator:  # type: ignore
+    async for result in filtered_iterator:
         if search_query:
             files.append(result)
         else:

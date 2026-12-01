@@ -238,7 +238,7 @@ def _get_method_wrapper[B: _BaseModelBound](
             "status_code": status_code,
             "dependencies": dependencies,
             "path": path,
-            "response_model": model,
+            "response_model": model,  # ty: ignore[invalid-argument-type]  # ty 1.0: type[B] | None with None in the bound
             "openapi_extra": _openapi_extra,
             "name": name,
             "summary": summary,
